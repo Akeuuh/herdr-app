@@ -233,6 +233,17 @@
       "align": "end"
     },
     {
+      "id": "pokemon-icons",
+      "content": {
+        "mod": "pokemon-agents",
+        "props": {
+          "icons_only": true
+        }
+      },
+      "edge": "bottom",
+      "align": "center"
+    },
+    {
       "id": "tab-switcher",
       "content": {
         "mod": "tab-switcher"

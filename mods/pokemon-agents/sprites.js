@@ -137,7 +137,14 @@ export async function loadSprite(id) {
 // The picker's menu icons (40x30, doubled when ImageMagick is there). One download for all 151.
 export const iconPath = (id) => `${DATA_REL}/icons/${id}.png`;
 
-export async function ensureIcons(count) {
+// Copies of the mod share one download: two at once would double the icons twice.
+let iconsJob = null;
+export function ensureIcons(count) {
+  iconsJob ??= downloadIcons(count).finally(() => { iconsJob = null; });
+  return iconsJob;
+}
+
+async function downloadIcons(count) {
   const dir = `${DATA}/icons`;
   const marker = `${dir}/ready`;
   if (await fs.exists(marker).catch(() => false)) return;

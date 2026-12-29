@@ -1,13 +1,16 @@
 // Pokémon agents: every agent is a pixel-art Pokémon roaming a strip at the bottom of the window.
 // Working ones walk around, idle ones stroll and nap, blocked ones stop and call for you.
 // Click one to go to its agent; right-click to choose which of the first 151 it is.
+// It also publishes each agent's icons in shared "agent-icons", for any sidebar that reads them;
+// with the prop icons_only it draws nothing and does only that.
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, theme, settings, run, props, shared, setShared, openOverlay, closeOverlay, nextCommand } from "herdr";
+import { agents, terminals, checking, spaces, theme, settings, run, props, shared, setShared, openOverlay, closeOverlay, nextCommand } from "herdr";
 import { NAMES, COUNT, nameOf, dexNo } from "./names.js";
 import { loadSprite, ensureIcons, iconPath, imageMagick } from "./sprites.js";
 
 const KEY = "pokemon-agents"; // shared state: { panes: { <pane id>: <dex number> } }
+const ICONS_KEY = "agent-icons"; // { <pane id or address>: { working, blocked, done, idle, menu } }
 const SLOT = 128; // width of one Pokémon's column (sprite + name tag)
 const LABEL_H = 18; // name tag under the feet
 const FEET = 24; // ground line, px above the strip's bottom
@@ -69,6 +72,19 @@ function tagOf(a, tabs) {
   return a.space_name || a.tab_name || a.address;
 }
 
+const pickerOverlay = (a, id, tag) => ({
+  mod: "pokemon-agents",
+  kind: "dialog",
+  width: 640,
+  height: 560,
+  props: { picker: true, slot: slotOf(a), current: id, tag },
+});
+
+function statusIcons(id) {
+  const ball = "mods/pokemon-agents/ball.svg";
+  return { working: iconPath(id), blocked: iconPath(id), done: ball, idle: ball };
+}
+
 // What the Pokémon is doing: walks while working, strolls while idle, sleeps when idle long.
 function moodOf(a, tabs, now) {
   if (a.status === "blocked") return "blocked";
@@ -100,6 +116,11 @@ export default class PokemonAgents extends View {
   init(_p, cx) {
     this.picker = !!props()?.picker;
     if (this.picker) return this.initPicker(cx);
+    this.iconsOnly = !!props()?.icons_only;
+    this.loadIcons(cx);
+    cx.timer.every(1000, () => this.publishIcons());
+    this.listenForPick(cx);
+    if (this.iconsOnly) return;
     this.width = 900;
     this.height = 112;
     this.mons = {}; // address -> { x, from, target, dir, moving, start, dur, pauseUntil, mood }
@@ -111,6 +132,46 @@ export default class PokemonAgents extends View {
       cx.notify();
     });
     cx.timer.every(250, (cx) => this.tick(cx));
+  }
+
+  close() {
+    if (!this.picker) setShared(ICONS_KEY, null);
+  }
+
+  loadIcons(cx) {
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      try {
+        await ensureIcons(COUNT);
+        this.iconsReady = true;
+        this.publishIcons();
+      } catch {
+        cx.timer.after(60000, (cx) => this.loadIcons(cx));
+      }
+    });
+  }
+
+  publishIcons() {
+    if (!this.iconsReady) return;
+    const list = agents();
+    const tabs = tabsById();
+    const { ids, fresh } = assign(list);
+    if (Object.keys(fresh).length) savePicks(fresh);
+    const icons = {};
+    for (const a of list) {
+      const id = ids[a.address];
+      icons[slotOf(a)] = { ...statusIcons(id), menu: pickerOverlay(a, id, tagOf(a, tabs)) };
+    }
+    for (const k of terminals()) {
+      if (k.parent && k.state === "live") icons[k.address] ??= statusIcons((hash(k.address) % COUNT) + 1);
+    }
+    const next = JSON.stringify(icons);
+    if (next === this.published && shared(ICONS_KEY)) return;
+    this.published = next;
+    setShared(ICONS_KEY, icons);
+  }
+
+  listenForPick(cx) {
     // keys.json: "alt-shift-p": "pokemon-agents.pick" chooses the focused agent's Pokémon.
     cx.spawn(async () => {
       for (;;) {
@@ -205,16 +266,11 @@ export default class PokemonAgents extends View {
   }
 
   openPicker(a, id, tag) {
-    openOverlay({
-      mod: "pokemon-agents",
-      kind: "dialog",
-      width: 640,
-      height: 560,
-      props: { picker: true, slot: slotOf(a), current: id, tag },
-    });
+    openOverlay(pickerOverlay(a, id, tag));
   }
 
   render(cx) {
+    if (this.iconsOnly) return div();
     return this.picker ? this.renderPicker(cx) : this.renderStrip(cx);
   }
 

@@ -17,13 +17,12 @@ import {
   setAgentOrder,
   window,
   layout,
-  nextCommand,
   openOverlay,
 } from "herdr";
 import { findNode } from "./find-node.js";
 import { loadSettings } from "../settings.js";
 import { DEFAULT_SETTINGS } from "../defaults.js";
-import { startPokemon, pickPokemon, pokemonIcon } from "./pokemon.js";
+import { publishedIcon, drawPublished } from "./published-icon.js";
 import { TEXT, Icon, IconButton, GroupHeader, Menu, MenuLabel, MenuOption } from "./ui.js";
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
@@ -157,15 +156,6 @@ export class Agents {
     this.pins = JSON.parse(localStorage.getItem("pins") ?? "[]");
     this.nameBy = DEFAULT_SETTINGS.agent_name;
     cx.timer.every(30000, (cx) => cx.notify());
-    startPokemon(agents, cx);
-    // keys.json: "alt-shift-p": "better-sidebar.pick-pokemon" chooses the focused agent's Pokémon.
-    cx.spawn(async () => {
-      for (;;) {
-        if ((await nextCommand()) !== "pick-pokemon") continue;
-        const a = agents().find((x) => x.focused);
-        if (a) pickPokemon(a, this.rowName(a, a.space_name));
-      }
-    });
     // The spaces view reports problems with the settings; this one only needs the name.
     cx.spawn(async (cx) => {
       const { settings } = await loadSettings("better-sidebar", DEFAULT_SETTINGS);
@@ -288,7 +278,7 @@ export class Agents {
   subRow(t, s, shown, compact) {
     const k = s.t;
     const st = kidStatus(k, this.listed);
-    const pic = pokemonIcon({ address: k.address, status: st }) ?? icon(k.program, 14, t.foreground);
+    const pic = drawPublished(publishedIcon(k.address), st) ?? icon(k.program, 14, t.foreground);
     const on = k.address === shown;
     return h_flex()
       .id(`sub-${k.address}`)
@@ -585,7 +575,7 @@ export class Agents {
   }
 
   agentRow(a, subs, view, t) {
-    const pic = pokemonIcon(a) ?? icon(a.program, 16, t.foreground);
+    const pic = drawPublished(publishedIcon(a.pane || a.address), a.status) ?? icon(a.program, 16, t.foreground);
     const hovered = this.hovered === a.address;
     const when = this.since(a);
     // An agent on another machine (`vps/t7`) says which.
@@ -611,7 +601,7 @@ export class Agents {
         cx.stop_propagation();
         openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: a.tab, space: a.space } } });
       })
-      .when(Boolean(pic), (el) => el.child(this.agentIcon(a, pic, subs, view)))
+      .when(Boolean(pic), (el) => el.child(this.agentIcon(a, pic, subs)))
       .child(this.agentName(a, view, t))
       .when(Boolean(machine), (el) =>
         el.child(div().text_size(TEXT.badge).text_color(t.dim).child(machine)),
@@ -679,13 +669,16 @@ export class Agents {
   }
 
   // With sub-agents, clicking the icon folds them.
-  agentIcon(a, pic, subs, view) {
+  agentIcon(a, pic, subs) {
+    const menu = publishedIcon(a.pane || a.address)?.menu;
     return div()
       .id(`agent-fold-${a.address}`)
-      .on_mouse_down("right", (_e, cx) => {
-        cx.stop_propagation();
-        pickPokemon(a, this.rowName(a, view.label(a)));
-      })
+      .when(Boolean(menu), (el) =>
+        el.on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          openOverlay(menu);
+        }),
+      )
       .when(subs.length > 0, (el) =>
         el.on_click((_e, cx) => {
           cx.stop_propagation();
