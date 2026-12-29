@@ -17,6 +17,28 @@ Aucun mod n'a besoin d'un autre. Installés ensemble, certains se complètent :
 - `tab-switcher` + `picker-edited` : le picker suit l'ordre de visite des tabs.
 - `pokemon-agents` + `better-sidebar` : les Pokémon remplacent les icônes des agents dans la sidebar. Clic droit sur l'icône pour en choisir un autre.
 
+## Aperçu
+
+### `better-sidebar`
+
+<img src="screenshots/better-sidebar.png" width="500" alt="Spaces, agents et état des PR dans la sidebar">
+
+### `chat`
+
+<img src="screenshots/chat.png" width="800" alt="Une session Claude Code affichée en conversation">
+
+### `tab-switcher`
+
+<img src="screenshots/tab-switcher.png" width="600" alt="La liste des tabs récents">
+
+### `picker-edited`
+
+<img src="screenshots/picker-edited.png" width="600" alt="Le picker trié par activité récente">
+
+### `pokemon-agents`
+
+<img src="screenshots/pokemon-agents.png" width="800" alt="Les Pokémon en bas de la fenêtre et dans la sidebar">
+
 ## Layouts et thème
 
 - `main-edited` : le layout de Herdr avec `tab-switcher`
